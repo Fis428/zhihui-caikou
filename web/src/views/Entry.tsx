@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { source, type Store } from '../data';
+import { GUIDE_URL, PROGRESS_URL } from '../lib/links';
 
 interface Props {
   stores: Store[];
@@ -9,8 +10,10 @@ interface Props {
 
 export default function Entry({ stores, onRestaurant, onTeam }: Props) {
   const [store, setStore] = useState(stores[0]?.id ?? '');
-  const [acct, setAcct] = useState('liang');
-  const [pw, setPw] = useState('1234');
+  // 只有示範版預填帳密；正式版留空
+  const demo = source.kind === 'mock';
+  const [acct, setAcct] = useState(demo ? 'liang' : '');
+  const [pw, setPw] = useState(demo ? '1234' : '');
   const [err, setErr] = useState('');
 
   return (
@@ -20,7 +23,7 @@ export default function Entry({ stores, onRestaurant, onTeam }: Props) {
           <h1>鄧師傅 智慧菜口</h1>
           <p>出菜品管系統・M1 版本{source.kind === 'mock' ? '（照片為 12/4 實拍，其餘為示範資料）' : ''}</p>
         </div>
-        <a className="ghost" href="#about">系統說明</a>
+        <a className="ghost" href={GUIDE_URL} target="_blank" rel="noreferrer">系統說明</a>
       </div>
       <div className="doors">
         <div className="door">
@@ -48,9 +51,13 @@ export default function Entry({ stores, onRestaurant, onTeam }: Props) {
             <button className="go t" type="submit">登入</button>
           </form>
         </div>
-        <a className="aboutlink" href="#about">
+        <a className="aboutlink" href={GUIDE_URL} target="_blank" rel="noreferrer">
           <b>系統說明</b>
-          <span>架構、資料接口、部署方式、模型規劃與訓練進度 →</span>
+          <span>架構、資料接口、部署方式、模型規劃 →</span>
+        </a>
+        <a className="aboutlink" href={PROGRESS_URL} target="_blank" rel="noreferrer">
+          <b>進度規劃</b>
+          <span>查核點、時程、卡點 →</span>
         </a>
       </div>
     </section>

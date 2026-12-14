@@ -3,7 +3,6 @@ import { source } from './data';
 import { useAppData } from './lib/useAppData';
 import Entry from './views/Entry';
 import Pass from './views/Pass';
-import About from './views/About';
 import TeamBar, { type TeamView } from './views/team/TeamBar';
 import Overview from './views/team/Overview';
 import Label from './views/team/Label';
@@ -11,13 +10,13 @@ import DataBrowser from './views/team/DataBrowser';
 import Dishes from './views/team/Dishes';
 import SettingsView from './views/team/Settings';
 
-/** 網址 #名稱 決定畫面：#pass 餐廳端、#overview 等為後台、#about 說明頁 */
+/** 網址 #名稱 決定畫面：#pass 餐廳端、#overview 等為後台。說明與進度另外放在 links.ts 的網頁 */
 const TEAM: TeamView[] = ['overview', 'label', 'data', 'dishes', 'settings'];
-type Route = 'entry' | 'pass' | 'about' | TeamView;
+type Route = 'entry' | 'pass' | TeamView;
 
 function readHash(): Route {
   const h = location.hash.slice(1);
-  return (['pass', 'about', ...TEAM] as string[]).includes(h) ? (h as Route) : 'entry';
+  return (['pass', ...TEAM] as string[]).includes(h) ? (h as Route) : 'entry';
 }
 
 export default function App() {
@@ -43,15 +42,6 @@ export default function App() {
 
   if (route === 'pass') {
     return <Pass data={data} storeId={storeId} onExit={() => go('entry')} />;
-  }
-  if (route === 'about') {
-    return (
-      <>
-        {user ? <TeamBar view="about" user={user} data={data} onNav={go} onLogout={() => { setUser(''); go('entry'); }} />
-          : <header className="tbar"><strong>智慧菜口 系統說明</strong><div className="tme"><a className="ghost" href="#">回首頁</a></div></header>}
-        <About data={data} />
-      </>
-    );
   }
   if (TEAM.includes(route as TeamView) && user) {
     const view = route as TeamView;

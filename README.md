@@ -4,7 +4,11 @@
 
 - **餐廳端（菜口平板）**：一次顯示一盤。收資料模式只按「不出菜」；AI 判定模式顯示判定、師傅可改判。
 - **團隊後台**：總覽、標註（補理由、判定不一致）、資料（照片瀏覽、修正菜名、指定用途、匯出訓練資料）、菜品、設定。
-- **說明頁**：現場流程、M1 對照、架構與部署、資料接口、模型規劃、訓練進度。
+
+說明與進度另外放在兩個網頁，不在這個 repo 裡（網址也寫在 `web/src/lib/links.ts`）：
+
+- 系統說明（流程、架構、資料接口、模型規劃）：https://claude.ai/artifact/U4CBtC7pvE52SVARiMKAaS
+- 進度規劃（查核點、時程、卡點）：https://claude.ai/artifact/JzueTcMygcNKtbzUt6zVZc
 
 ## 資料夾
 
@@ -89,4 +93,13 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 - 正式帳號：目前團隊帳號寫在 `.env`，之後改接公司帳號系統
 - 資料表版本遷移（Alembic）：目前啟動時自動建表
-- 訓練數字：說明頁 `web/src/views/About.tsx` 的 `PROGRESS` 與「目前數字」
+- 讀取接口（`GET /api/captures`、`/photos/`、`/api/dishes`）目前不用登入，平板直接讀；主機只能放在公司內網或 VPN 後面，不要直接開到網際網路
+
+## 資安注意
+
+這個 repo 是公開的，所以：
+
+- `.env`、金鑰、密碼一律不放進 repo（`.gitignore` 已排除 `.env*`、`*.pem`、`*.key`、`data/`）。推之前跑 `git status` 確認
+- `config.py` 裡的預設值（`liang:1234`、`change-me`）只給本機開發用；正式主機一定要用 `.env` 設新的，docker compose 沒設會直接拒絕啟動
+- 拍照站金鑰 `DEVICE_TOKEN` 外洩時，改 `.env` 後重啟即可換掉
+- 現場收到的照片和資料存在主機的 `data/`，不會進 repo
