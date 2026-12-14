@@ -1,0 +1,17 @@
+node_modules/
+web/dist/
+.env
+/data/
+api/dev.db
+api/photos/
+api/exports/
+__pycache__/
+*.pyc
+
+# 金鑰與憑證一律不進版本控制（範本檔例外）
+.env.*
+!.env.example
+!web/.env.example
+!web/.env.demo
+*.pem
+*.key

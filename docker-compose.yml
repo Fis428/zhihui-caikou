@@ -1,0 +1,32 @@
+# 智慧菜口：整組放在公司主機
+# 啟動：  cp .env.example .env （改密碼）→  docker compose up -d --build
+# 打開：  http://主機位址:8080
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: caikou
+      POSTGRES_USER: caikou
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?請在 .env 設定 DB_PASSWORD}
+    volumes:
+      - ./data/db:/var/lib/postgresql/data
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgresql+psycopg://caikou:${DB_PASSWORD}@db:5432/caikou
+      DEVICE_TOKEN: ${DEVICE_TOKEN:?請在 .env 設定 DEVICE_TOKEN}
+      TEAM_ACCOUNTS: ${TEAM_ACCOUNTS:?請在 .env 設定 TEAM_ACCOUNTS}
+    volumes:
+      - ./data/photos:/data/photos     # 照片存在主機這個資料夾
+      - ./data/exports:/data/exports
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "${WEB_PORT:-8080}:80"
