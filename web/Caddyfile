@@ -1,0 +1,34 @@
+# 對外入口：HTTPS、靜態網頁，/api 和 /photos 轉給後端
+{
+	admin off
+	# 用 IP 當網址時，瀏覽器不會告訴伺服器要找哪個站，要在這裡指定
+	default_sni {$SITE_HOST}
+}
+
+{$SITE_HOST} {
+	import /etc/caddy/tls/{$TLS_MODE:acme}
+
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		X-Robots-Tag noindex
+	}
+	request_body {
+		max_size 20MB
+	}
+
+	@backend path /api/* /photos/*
+	handle @backend {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		@page path / /index.html
+		header @page Cache-Control no-cache
+		file_server
+	}
+}

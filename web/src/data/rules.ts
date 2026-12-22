@@ -3,15 +3,15 @@ import type { Capture, PassMode, Usage } from './types';
 /**
  * 菜口的現場規則（後端 api/app/rules.py 寫同一套）
  *
- * 1. 收資料模式：盤子放上來就拍；師傅只有「不出菜」才按。
- *    下一盤上來時，上一盤若沒按，就記為「出菜」（auto = true）。
+ * 1. 收資料模式：盤子放上來就拍。下一盤上來時，上一盤沒人按，只記為「已端走」
+ *    （auto = true、沒有判定）。沒按不代表合格。
  * 2. AI 判定模式：下一盤上來時，上一盤若師傅沒改判，就照 AI 的判定記錄；
  *    AI 判「不確定」又沒人按的，維持待判，交給團隊看。
  */
 export function closePrevious(prev: Capture, mode: PassMode, now: string): void {
-  if (prev.decision.verdict !== null) return;
+  if (prev.decision.verdict !== null || prev.decision.auto) return;
   if (mode === 'collect') {
-    prev.decision = { verdict: 'O', override: false, auto: true, decidedAt: now };
+    prev.decision = { verdict: null, override: false, auto: true, decidedAt: now };
     return;
   }
   const ai = prev.prediction?.verdict;
@@ -19,6 +19,9 @@ export function closePrevious(prev: Capture, mode: PassMode, now: string): void 
     prev.decision = { verdict: ai, override: false, auto: true, decidedAt: now };
   }
 }
+
+/** 還沒有人確認菜名 */
+export const needsDish = (c: Capture) => c.dishSource !== 'team' && c.annotation.usage !== 'skip';
 
 /** 師傅判不出菜、團隊還沒標理由 */
 export const needsReason = (c: Capture) =>

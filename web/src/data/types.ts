@@ -7,9 +7,9 @@
 /** O = 出菜、X = 不出菜、? = 不確定（只有 AI 會給） */
 export type Verdict = 'O' | 'X' | '?';
 
-/** 照片用途：訓練 / 測試 / 驗收 */
-export type Usage = 'train' | 'test' | 'accept';
-export const USAGE_LABEL: Record<Usage, string> = { train: '訓練', test: '測試', accept: '驗收' };
+/** 照片用途：訓練 / 測試 / 驗收 / 不使用（模糊、空盤等，不進訓練資料） */
+export type Usage = 'train' | 'test' | 'accept' | 'skip';
+export const USAGE_LABEL: Record<Usage, string> = { train: '訓練', test: '測試', accept: '驗收', skip: '不使用' };
 
 /** 餐廳端模式：收資料（只按不出菜）/ AI 判定（AI 先判、師傅可改判） */
 export type PassMode = 'collect' | 'ai';
@@ -53,7 +53,7 @@ export interface Prediction {
 export interface ChefDecision {
   verdict: 'O' | 'X' | null;   // null = 還在台上、尚未決定
   override: boolean;           // AI 判定模式下，師傅改判
-  auto: boolean;               // 沒按按鈕、盤子被端走 → 系統自動記為出菜
+  auto: boolean;               // 沒人按、盤子已端走。verdict 是 null 時不代表合格
   decidedAt: string | null;
 }
 
@@ -70,10 +70,15 @@ export interface Capture {
   id: string;
   storeId: string;
   deviceId: string;
-  dishId: string;        // 目前認定的菜名（可由團隊修正）
+  dishId: string;        // 目前的菜名；空字串＝還沒有
+  dishSource: 'model' | 'team' | null;   // model＝模型猜的、team＝人確認過
+  labeledBy: string | null;
+  labeledAt: string | null;
   capturedAt: string;    // ISO 時間
+  removedAt: string | null;
   weightG: number;
   imageUrl: string;
+  thumbUrl: string;      // 小圖，列表用
   prediction: Prediction | null;
   decision: ChefDecision;
   annotation: Annotation;
@@ -87,6 +92,18 @@ export interface CaptureQuery {
   storeId?: string;
   dishId?: string;
   date?: string;         // YYYY-MM-DD，預設今天
+  label?: 'todo' | 'done' | 'skip';   // 有給且沒給日期時，跨所有日期
+  limit?: number;
+}
+
+/** 標註進度（全部日期） */
+export interface Summary {
+  total: number;
+  todo: number;
+  labeled: number;
+  skipped: number;
+  days: { date: string; total: number; todo: number }[];   // 新到舊
+  byDish: { dishId: string; labeled: number }[];
 }
 
 /** 訓練資料匯出：每道菜一個資料夾＋manifest.csv */

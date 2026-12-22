@@ -15,3 +15,6 @@ __pycache__/
 !web/.env.demo
 *.pem
 *.key
+
+# 主機上的備份設定
+backup.env

@@ -10,3 +10,4 @@ export const source: DataSource =
 
 export * from './types';
 export * from './rules';
+export type { AnnotatePatch } from './source';

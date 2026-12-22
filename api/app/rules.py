@@ -1,7 +1,8 @@
 """菜口現場規則（和前端 web/src/data/rules.ts 同一套）
 
-1. 收資料模式：下一盤上來時，上一盤若沒按，就記為「出菜」（auto）。
-2. AI 判定模式：下一盤上來時，上一盤若師傅沒改判，就照 AI 的判定記錄；
+1. 收資料模式：下一盤上來時，上一盤沒人按，只記為「已端走」（auto，沒有判定）。
+   師傅本來就不會按，所以不能把沒按當成合格。
+2. AI 判定模式：下一盤上來時，上一盤若沒人改判，就照 AI 的判定記錄；
    AI 判「不確定」又沒人按的，維持待判。
 """
 from datetime import datetime
@@ -9,16 +10,17 @@ from datetime import datetime
 from .models import Capture, ChefDecision
 
 
-def close_previous(prev: Capture, mode: str, now: datetime) -> None:
-    d = prev.decision
-    if d is not None and d.verdict is not None:
+def close_capture(c: Capture, mode: str, now: datetime) -> None:
+    """這一盤後面已經有下一盤了 → 結案"""
+    d = c.decision
+    if d is not None and (d.verdict is not None or d.auto):
         return
     if d is None:
-        d = prev.decision = ChefDecision(capture_id=prev.id)
+        d = c.decision = ChefDecision(capture_id=c.id)
     if mode == "collect":
-        d.verdict, d.auto, d.decided_at = "O", True, now
+        d.auto, d.decided_at = True, now
         return
-    ai = prev.predictions[-1].verdict if prev.predictions else None
+    ai = c.predictions[-1].verdict if c.predictions else None
     if ai in ("O", "X"):
         d.verdict, d.auto, d.decided_at = ai, True, now
 

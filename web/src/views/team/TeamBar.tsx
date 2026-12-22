@@ -1,6 +1,5 @@
-import { isDisagreement, needsReason } from '../../data';
 import type { AppData } from '../../lib/useAppData';
-import { GUIDE_URL } from '../../lib/links';
+import { GUIDE_URL, PROGRESS_URL } from '../../lib/links';
 
 export type TeamView = 'overview' | 'label' | 'data' | 'dishes' | 'settings';
 
@@ -17,7 +16,7 @@ interface Props {
 }
 
 export default function TeamBar({ view, user, data, onNav, onLogout }: Props) {
-  const badge = data.captures.filter(needsReason).length + data.captures.filter(isDisagreement).length;
+  const badge = data.summary.todo;
   return (
     <header className="tbar">
       <strong>智慧菜口 後台</strong>
@@ -28,6 +27,7 @@ export default function TeamBar({ view, user, data, onNav, onLogout }: Props) {
           </button>
         ))}
         <a href={GUIDE_URL} target="_blank" rel="noreferrer">說明</a>
+        <a href={PROGRESS_URL} target="_blank" rel="noreferrer">進度</a>
       </nav>
       <div className="tme"><span>{user}</span><button className="ghost" onClick={onLogout}>登出</button></div>
     </header>

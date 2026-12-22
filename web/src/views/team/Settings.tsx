@@ -1,28 +1,15 @@
-import { source, type PassMode } from '../../data';
+import { source } from '../../data';
 import type { AppData } from '../../lib/useAppData';
 import { useToast } from '../../lib/ui';
 
+/** 設定。菜口螢幕的模式（收資料／AI 判定）到 M2 再放回來，接口還在 */
 export default function SettingsView({ data }: { data: AppData }) {
   const toast = useToast();
-  const setMode = async (m: PassMode) => {
-    await source.saveSettings({ ...data.settings, passMode: m });
-    toast(m === 'ai' ? '餐廳端已切到 AI 判定' : '餐廳端已切到收資料');
-    await data.reload();
-  };
   const storeName = (id: string) => data.stores.find(s => s.id === id)?.name ?? id;
 
   return (
     <section className="wrap">
       <div className="set">
-        <div className="panel">
-          <h3 className="ph">餐廳端模式</h3>
-          <div className="set" style={{ gap: 10 }}>
-            <label className="opt"><input type="radio" name="mode" checked={data.settings.passMode === 'collect'} onChange={() => setMode('collect')} />
-              <b>收資料</b><span>師傅只在不出菜時按；沒按的盤子被端走就記為出菜</span></label>
-            <label className="opt"><input type="radio" name="mode" checked={data.settings.passMode === 'ai'} onChange={() => setMode('ai')} />
-              <b>AI 判定</b><span>AI 先判，師傅可改判；模型準確率夠了才切過來</span></label>
-          </div>
-        </div>
         <div className="panel">
           <h3 className="ph">門市與拍照站</h3>
           <div className="scroll"><table>

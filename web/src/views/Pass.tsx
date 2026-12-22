@@ -102,7 +102,7 @@ export default function Pass({ data, storeId, onExit }: Props) {
         <div className="rail">
           {mine.slice(0, -1).slice(-6).reverse().map(t => (
             <div className="tk" key={t.id}>
-              <img src={t.imageUrl} alt="" />{dishName(data.dishes, t.dishId)}<br />{hhmm(t.capturedAt)} <ChefChip c={t} />
+              <img src={t.thumbUrl} alt="" />{dishName(data.dishes, t.dishId)}<br />{hhmm(t.capturedAt)} <ChefChip c={t} />
             </div>
           ))}
         </div>

@@ -1,32 +1,50 @@
-# 智慧菜口：整組放在公司主機
-# 啟動：  cp .env.example .env （改密碼）→  docker compose up -d --build
-# 打開：  http://主機位址:8080
+# 智慧菜口：整組放在 AWS 主機
+# 第一次：  bash deploy/init-env.sh 主機IP或網域   （產生 .env，密碼金鑰自動亂數）
+# 啟動／更新：docker compose up -d --build
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: caikou
       POSTGRES_USER: caikou
       POSTGRES_PASSWORD: ${DB_PASSWORD:?請在 .env 設定 DB_PASSWORD}
     volumes:
-      - ./data/db:/var/lib/postgresql/data
+      - ./data/db:/var/lib/postgresql/data     # 不開對外連接埠，只有 api 連得到
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caikou"]
+      interval: 5s
+      retries: 20
 
   api:
     build: ./api
     restart: unless-stopped
-    depends_on: [db]
+    logging: *logging
+    depends_on:
+      db: { condition: service_healthy }
     environment:
       DATABASE_URL: postgresql+psycopg://caikou:${DB_PASSWORD}@db:5432/caikou
-      DEVICE_TOKEN: ${DEVICE_TOKEN:?請在 .env 設定 DEVICE_TOKEN}
+      DEVICE_TOKENS: ${DEVICE_TOKENS:?請在 .env 設定 DEVICE_TOKENS}
+      MODEL_TOKEN: ${MODEL_TOKEN:?請在 .env 設定 MODEL_TOKEN}
       TEAM_ACCOUNTS: ${TEAM_ACCOUNTS:?請在 .env 設定 TEAM_ACCOUNTS}
+      SESSION_SECRET: ${SESSION_SECRET:?請在 .env 設定 SESSION_SECRET}
     volumes:
-      - ./data/photos:/data/photos     # 照片存在主機這個資料夾
+      - ./data/photos:/data/photos
       - ./data/exports:/data/exports
 
   web:
     build: ./web
     restart: unless-stopped
+    logging: *logging
     depends_on: [api]
-    ports:
-      - "${WEB_PORT:-8080}:80"
+    environment:
+      SITE_HOST: ${SITE_HOST:?請在 .env 設定 SITE_HOST}
+      TLS_MODE: ${TLS_MODE:-acme}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./data/caddy:/data                     # 憑證

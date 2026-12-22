@@ -39,15 +39,18 @@ class Dish(Base):
 class Capture(Base):
     """一盤菜＝一筆出餐紀錄"""
     __tablename__ = "captures"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)        # D-1228-001
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)        # D-261228-001
     store_id: Mapped[str] = mapped_column(ForeignKey("stores.id"), index=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"))
     dish_id: Mapped[str | None] = mapped_column(ForeignKey("dishes.id"))  # 模型或團隊認定的菜
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 盤子拿走的時間（拍照站有給才有）
     weight_g: Mapped[int] = mapped_column(Integer, default=0)
     photo_path: Mapped[str] = mapped_column(String(255))                 # PHOTO_DIR 底下的相對路徑
     upload_id: Mapped[str] = mapped_column(String(64), unique=True)      # 拍照站產生，補傳時避免重複
-    dish_source: Mapped[str] = mapped_column(String(8), default="model") # model / team（團隊修正過就不被模型覆蓋）
+    dish_source: Mapped[str] = mapped_column(String(8), default="model") # model＝模型猜的 / team＝人確認過（不再被模型覆蓋）
+    labeled_by: Mapped[str | None] = mapped_column(String(64))
+    labeled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     predictions: Mapped[list["Prediction"]] = relationship(order_by="Prediction.created_at", cascade="all, delete-orphan")
     decision: Mapped["ChefDecision | None"] = relationship(uselist=False, cascade="all, delete-orphan")
@@ -74,6 +77,7 @@ class ChefDecision(Base):
     override: Mapped[bool] = mapped_column(Boolean, default=False)
     auto: Mapped[bool] = mapped_column(Boolean, default=False)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # auto=True 且 verdict=None：沒人按、已端走（不代表合格）
 
 
 class Annotation(Base):
@@ -82,7 +86,7 @@ class Annotation(Base):
     reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
     unknown: Mapped[bool] = mapped_column(Boolean, default=False)
     review: Mapped[str | None] = mapped_column(String(16))               # model_error / spot_check
-    usage: Mapped[str] = mapped_column(String(8), default="train")      # train / test / accept
+    usage: Mapped[str] = mapped_column(String(8), default="train")      # train / test / accept / skip（不使用）
     updated_by: Mapped[str | None] = mapped_column(String(64))
 
 

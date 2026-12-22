@@ -1,97 +1,101 @@
+# 智慧菜口
 
-- **餐廳端（菜口平板）**：一次顯示一盤。收資料模式只按「不出菜」；AI 判定模式顯示判定、師傅可改判。
-- **團隊後台**：總覽、標註（補理由、判定不一致）、資料（照片瀏覽、修正菜名、指定用途、匯出訓練資料）、菜品、設定。
+菜口拍照站拍下每一盤菜的照片與重量，上傳到 AWS 主機；團隊在後台標菜名，匯出訓練資料，再把模型接回來。
+
+```
+拍照站（樹莓派）─ 上傳 ─▶ AWS 主機 ─▶ 團隊後台標菜名 ─▶ 匯出 ─▶ 訓練模型
+                              ▲                                      │
+                              └──────── 模型拿待判照片、寫回菜名 ◀────┘
+```
+
+## 頁面
+
+- **總覽**：收到幾張、待標幾張、拍照站是否在線
+- **標註**：看照片選菜名，跨所有日期。鍵盤 1–9 選菜、0 不使用、Z 復原
+- **資料**：選日期看照片、修正菜名、指定用途、匯出訓練資料
+- **菜品**：新增菜、管理不出菜理由
+- **設定**：門市與拍照站
+- **菜口螢幕**（`#pass`）：M2 再接回來，先不放入口
 
 ## 資料夾
 
 ```
-web/      前端（React + TypeScript + Vite）
+web/      前端（React + TypeScript + Vite），由 Caddy 提供網頁與 HTTPS
   src/data/source.ts   資料來源介面：畫面只透過它拿資料
-  src/data/mock.ts     示範資料（開會展示用，不需後端）
+  src/data/mock.ts     示範資料（不需後端）
   src/data/http.ts     正式資料（呼叫 api/）
-  src/data/rules.ts    現場規則（沒按＝出菜、照片分組）
-  src/views/           各畫面
 api/      後端（Python FastAPI + PostgreSQL）
   app/main.py          所有接口
+  app/auth.py          登入與金鑰
   app/models.py        資料表
-  app/rules.py         現場規則（和前端同一套）
-device/   拍照站程式範例（樹莓派上傳、模型寫回判定）
-docker-compose.yml     整組啟動設定
+  app/rules.py         現場規則（和前端 rules.ts 同一套）
+  tests/               測試
+device/   拍照站上傳、模型程式範例
+deploy/   主機設定、產生 .env、備份
 ```
-
-## 兩種執行方式
-
-### 1. 示範版（不用後端）
-
-```bash
-cd web
-npm install
-npm run dev -- --mode demo        # 開發
-npm run build:demo                # 打包成靜態網頁（dist/）
-```
-
-資料存在瀏覽器裡。後台「設定」可以重設示範資料。
-
-### 2. 正式版（公司主機）
-
-主機需要 Docker（含 docker compose）。
-
-```bash
-cp .env.example .env              # 改密碼、拍照站金鑰、團隊帳號
-docker compose up -d --build
-```
-
-打開 `http://主機位址:8080`。照片存在 `data/photos/`，資料庫在 `data/db/`，備份這個 `data/` 資料夾即可。
-
-門市的菜口平板用瀏覽器開同一個網址；拍照站把 `CAIKOU_SERVER` 設成這個網址。門市要能連到公司主機（內網或 VPN），請和公司 IT 確認。
-
-### 本機開發後端
-
-```bash
-cd api
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --reload      # 不設 DATABASE_URL 就用本機 SQLite
-```
-
-打開 `http://localhost:8000/docs` 可以直接試每個接口。前端另開 `cd web && npm run dev`（預設接後端，會把 /api 轉到 8000）。
 
 ## 資料接口
 
-| 接口 | 誰呼叫 | 內容 |
-|---|---|---|
-| `POST /api/captures` | 拍照站 | 上傳一盤：照片、站號、拍攝時間、重量、upload_id（補傳不重複） |
-| `POST /api/devices/{id}/heartbeat` | 拍照站 | 在線、SD 卡用量、未傳張數 |
-| `GET /api/devices/{id}/commands` | 拍照站 | 問主機要不要重拍 |
-| `POST /api/captures/{id}/prediction` | 模型 | 菜名、信心、判定（O/X/?）、理由、模型版本 |
-| `GET /api/captures?storeId=&dishId=&date=` | 平板、後台 | 某天的出餐紀錄 |
-| `POST /api/captures/{id}/decision` | 菜口平板 | 師傅決定：不出菜、改判、撤銷 |
-| `POST /api/stores/{id}/retake` | 菜口平板 | 請拍照站重拍 |
-| `PATCH /api/captures/{id}/annotation` | 團隊後台 | 理由、看不出原因、不一致處理、用途、菜名修正 |
-| `GET/POST/PATCH /api/dishes` | 團隊後台 | 菜品與不出菜理由 |
-| `GET/PUT /api/settings` | 團隊後台 | 餐廳端模式（收資料 / AI 判定） |
-| `POST /api/exports` | 團隊後台 | 匯出訓練資料 zip：每道菜一個資料夾＋manifest.csv |
+除了登入和 `/api/health`，全部都要驗證身分。三種身分各用各的：
 
-拍照站和模型的請求要帶 `X-Device-Token`；團隊後台的修改要先登入。
+| 接口 | 誰呼叫 | 驗證 | 內容 |
+|---|---|---|---|
+| `POST /api/captures` | 拍照站 | `X-Device-Token` | 上傳一盤：`device_id`、`captured_at`、`weight_g`、`upload_id`、`image`，選填 `removed_at` |
+| `POST /api/devices/{id}/heartbeat` | 拍照站 | `X-Device-Token` | 在線、SD 卡用量、未傳張數 |
+| `GET /api/devices/{id}/commands` | 拍照站 | `X-Device-Token` | 問主機要不要重拍 |
+| `GET /api/model/pending?model_version=` | 模型 | `X-Model-Token` | 這個版本還沒判過的照片 |
+| `POST /api/captures/{id}/prediction` | 模型 | `X-Model-Token` | 寫回菜名、信心、判定、模型版本 |
+| `GET /photos/...` | 網頁、模型 | 登入或 `X-Model-Token` | 照片 |
+| `GET /api/captures?date=&label=&dishId=` | 網頁 | 登入 | 某天的紀錄；`label=todo/done/skip` 跨日期 |
+| `GET /api/summary` | 網頁 | 登入 | 標註進度、有資料的日期 |
+| `PATCH /api/captures/{id}/annotation` | 網頁 | 登入 | 菜名、用途、理由 |
+| `POST /api/exports` | 網頁 | 登入 | 匯出 zip：每道菜一個資料夾＋manifest.csv |
+| `/api/stores` `/api/devices` `/api/dishes` `/api/settings` | 網頁 | 登入 | 基本資料 |
+
+- 每台拍照站一把金鑰，只能操作自己那台。
+- 同一個 `upload_id` 重送不會重複建立。
+- 人確認過的菜名不會被模型覆蓋；匯出只含人確認過的照片。
 
 ## 現場規則
 
-- 收資料模式：下一盤上來時，上一盤沒按就記為「出菜」（auto）。
-- AI 判定模式：下一盤上來時，上一盤沒改判就照 AI 判定記錄；AI「不確定」又沒人按的維持待判。
-- 照片依編號固定分成訓練 8：測試 2，驗收組由團隊在「資料」頁手動指定。
+- 收資料模式：下一盤上來時，上一盤沒人按，只記為「已端走」。**沒按不代表合格。**
+- 照片依編號固定分成訓練 8：測試 2；驗收組在「資料」頁手動指定，「不使用」的不匯出。
 
-規則寫在 `web/src/data/rules.ts` 和 `api/app/rules.py`，改的時候兩邊一起改。
+規則寫在 `web/src/data/rules.ts` 和 `api/app/rules.py`，兩邊一起改。
 
-## 之後要補的
+## 部署（Amazon Linux 2023）
 
-- 正式帳號：目前團隊帳號寫在 `.env`，之後改接公司帳號系統
-- 資料表版本遷移（Alembic）：目前啟動時自動建表
-- 讀取接口（`GET /api/captures`、`/photos/`、`/api/dishes`）目前不用登入，平板直接讀；主機只能放在公司內網或 VPN 後面，不要直接開到網際網路
+```bash
+sudo bash deploy/setup-host.sh              # Docker、swap、每日備份（只跑一次）
+sudo bash deploy/init-env.sh 固定IP或網域     # 產生 .env，密碼金鑰自動亂數（只跑一次）
+sudo docker compose up -d --build           # 啟動；之後更新也是這一行
+```
+
+- 對外只開 80 和 443。進主機用 AWS 的 Session Manager，不用開 SSH。
+- HTTPS 憑證由 Caddy 自動申請與更新。用 IP 當網址時憑證效期約 6 天，80/443 要保持開著才能更新。
+- 之後換網域：改 `.env` 的 `SITE_HOST`，再跑一次 `docker compose up -d`。
+- 改帳號、密碼、金鑰：改 `.env` 後 `docker compose up -d`。改密碼會讓那個帳號重新登入。
+- 備份每天 03:30 放在 `data/backup/`，留 14 天。要同步到 S3，在 `backup.env` 設 `BACKUP_S3=s3://...`，主機要有那個儲存空間的權限。
+
+## 本機開發
+
+```bash
+cd web && npm install && npm run dev -- --mode demo      # 示範版，不用後端
+
+cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload                  # 用本機 SQLite，帳號 liang／1234
+cd web && VITE_DATA_SOURCE=http npm run dev              # 接本機後端
+
+cd api && .venv/bin/pip install pytest httpx2 && .venv/bin/python -m pytest
+```
 
 ## 資安注意
 
-這個 repo 是公開的，所以：
+這個 repo 是公開的：`.env`、金鑰、密碼、現場照片一律不放進來（`.gitignore` 已排除）。本機用的預設帳密只在 SQLite 開發模式有效，正式環境沒設定會拒絕啟動。
 
-- `.env`、金鑰、密碼一律不放進 repo（`.gitignore` 已排除 `.env*`、`*.pem`、`*.key`、`data/`）。推之前跑 `git status` 確認
-- `config.py` 裡的預設值（`liang:1234`、`change-me`）只給本機開發用；正式主機一定要用 `.env` 設新的，docker compose 沒設會直接拒絕啟動
-- 拍照站金鑰 `DEVICE_TOKEN` 外洩時，改 `.env` 後重啟即可換掉
-- 現場收到的照片和資料存在主機的 `data/`，不會進 repo
+## 之後要補的
+
+- 主管標註帳號與權限分級
+- 菜品參考照上傳、標準重量範圍
+- 資料表版本遷移（Alembic）：目前只會自動建新表，改既有欄位要手動處理
+- 照片保留期限、正式網域

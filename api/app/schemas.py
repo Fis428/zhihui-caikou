@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 
+Usage = Literal["train", "test", "accept", "skip"]
+
+
 class Out(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
@@ -72,15 +75,15 @@ class AnnotationOut(Out):
     reasons: list[str]
     unknown: bool
     review: Literal["model_error", "spot_check"] | None
-    usage: Literal["train", "test", "accept"]
+    usage: Usage
 
 
 class AnnotationPatch(Out):
     reasons: list[str] | None = None
     unknown: bool | None = None
     review: Literal["model_error", "spot_check"] | None = None
-    usage: Literal["train", "test", "accept"] | None = None
-    dish_id: str | None = None
+    usage: Usage | None = None
+    dish_id: str | None = None      # 有給＝人工確認菜名；給 null＝取消確認
 
 
 class CaptureOut(Out):
@@ -91,6 +94,11 @@ class CaptureOut(Out):
     captured_at: datetime
     weight_g: int
     image_url: str
+    thumb_url: str
+    removed_at: datetime | None
+    dish_source: Literal["model", "team"] | None    # None＝還沒有菜名
+    labeled_by: str | None
+    labeled_at: datetime | None
     prediction: PredictionIO | None
     decision: DecisionOut
     annotation: AnnotationOut
@@ -110,9 +118,37 @@ class LoginIn(Out):
     password: str
 
 
-class LoginOut(Out):
+class UserOut(Out):
     account: str
-    token: str
+
+
+class DaySummary(Out):
+    date: str
+    total: int
+    todo: int
+
+
+class DishSummary(Out):
+    dish_id: str
+    labeled: int
+
+
+class SummaryOut(Out):
+    """標註進度（全部日期）"""
+    total: int
+    todo: int
+    labeled: int
+    skipped: int
+    days: list[DaySummary]          # 有資料的日期，新到舊
+    by_dish: list[DishSummary]
+
+
+class PendingOut(Out):
+    """給模型的待判照片"""
+    id: str
+    image_url: str
+    weight_g: int
+    captured_at: datetime
 
 
 class ExportIn(Out):

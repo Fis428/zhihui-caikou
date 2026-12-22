@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { isDisagreement, needsReason, source, type Capture } from '../../data';
 import type { AppData } from '../../lib/useAppData';
 import { SAY, aiText, hhmm, useToast } from '../../lib/ui';
+import LabelDish from './LabelDish';
 
-interface Props { data: AppData; tab: 'reason' | 'diff'; setTab: (t: 'reason' | 'diff') => void }
+export type LabelTab = 'dish' | 'reason' | 'diff';
+interface Props { data: AppData; tab: LabelTab; setTab: (t: LabelTab) => void }
 
-/** 標註：師傅判不出菜的補理由；師傅和 AI 不一致的歸因 */
+/** 標註：標菜名（主要）；另有不出菜補理由、判定不一致，只在有資料時才需要處理 */
 export default function Label({ data, tab, setTab }: Props) {
   const toast = useToast();
   const a = data.captures.filter(needsReason);
@@ -29,15 +31,16 @@ export default function Label({ data, tab, setTab }: Props) {
     <section className="wrap">
       <div className="filt">
         <div className="seg">
-          <button aria-pressed={tab === 'reason'} onClick={() => { setTab('reason'); pick(null); }}>待標理由 {a.length}</button>
+          <button aria-pressed={tab === 'dish'} onClick={() => { setTab('dish'); pick(null); }}>標菜名 {data.summary.todo}</button>
+          <button aria-pressed={tab === 'reason'} onClick={() => { setTab('reason'); pick(null); }}>不出菜理由 {a.length}</button>
           <button aria-pressed={tab === 'diff'} onClick={() => { setTab('diff'); pick(null); }}>判定不一致 {b.length}</button>
         </div>
       </div>
-      <div className="rv">
+      {tab === 'dish' ? <LabelDish data={data} /> : <div className="rv">
         <div className={`ql${q.length ? '' : ' hidden'}`}>
           {q.map(c => (
             <button className="qi" key={c.id} aria-current={c.id === x?.id} onClick={() => pick(c.id)}>
-              <img src={c.imageUrl} alt="" />
+              <img src={c.thumbUrl} alt="" />
               <span>{data.dishes.find(d => d.id === c.dishId)?.name}<br />{hhmm(c.capturedAt)}・{storeName(c.storeId)}</span>
             </button>
           ))}
@@ -95,7 +98,7 @@ export default function Label({ data, tab, setTab }: Props) {
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

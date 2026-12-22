@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from .models import Device, Dish, Setting, Store
 
-STORES = [("fxb", "復興北外婆家"), ("yc", "裕誠店")]
-DEVICES = [("PI-01", "fxb", "2026-12-22"), ("PI-02", "yc", "2026-12-22")]
+STORES = [("fxb", "復興北外婆家裕誠店")]
+DEVICES = [("PI-01", "fxb", "2026-12-24")]
 DISHES = [
     ("gongbao", "宮保雞丁", "白盤紅花邊", 600, ["太油", "焦", "份量不足", "盤緣髒", "缺料"], "img/gb1.jpg"),
     ("clam", "三杯花蛤", "白盤紅花邊", 700, ["湯汁太多", "份量不足", "九層塔不足", "盤緣髒"], "img/hg1.jpg"),

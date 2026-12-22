@@ -1,18 +1,17 @@
 import type { DataSource } from './source';
-import type { Capture, Device, Dish, ExportSummary, Prediction, Settings, Store, Verdict } from './types';
-import { closePrevious, defaultUsage } from './rules';
+import type { Capture, Device, Dish, ExportSummary, Prediction, Settings, Store, Summary, Verdict } from './types';
+import { closePrevious, defaultUsage, needsDish } from './rules';
 
 /**
  * 示範資料來源：不用後端，資料存在瀏覽器（localStorage）。
  * 照片是 12/4 實拍的 3 道菜，其餘數字都是示範用。
  */
 
-const KEY = 'caikou-demo-v2';
+const KEY = 'caikou-demo-v3';
 const MODEL = 'demo-0';   // 示範用模型版本名稱
 
 const STORES: Store[] = [
-  { id: 'fxb', name: '復興北外婆家' },
-  { id: 'yc', name: '裕誠店' },
+  { id: 'fxb', name: '復興北外婆家裕誠店' },
 ];
 
 const DISHES: Dish[] = [
@@ -30,9 +29,8 @@ const IMAGES: Record<string, string[]> = {
   trio: ['img/sb1.jpg', 'img/sb2.jpg'],
 };
 
-const DEVICES = (lastFxb: string | null, lastYc: string | null): Device[] => [
-  { id: 'PI-01', storeId: 'fxb', online: true, lastUploadAt: lastFxb, pending: 0, sdUsedPct: 38, activeSince: '2026-12-22' },
-  { id: 'PI-02', storeId: 'yc', online: false, lastUploadAt: lastYc, pending: 4, sdUsedPct: 61, activeSince: '2026-12-22' },
+const DEVICES = (last: string | null): Device[] => [
+  { id: 'PI-01', storeId: 'fxb', online: true, lastUploadAt: last, pending: 0, sdUsedPct: 38, activeSince: '2026-12-24' },
 ];
 
 interface State {
@@ -58,7 +56,7 @@ function rand(s: State) {
 
 function makeId(s: State, date: string) {
   s.seq += 1;
-  return `D-${date.slice(5, 7)}${date.slice(8, 10)}-${String(s.seq).padStart(3, '0')}`;
+  return `D-${date.slice(2).replaceAll('-', '')}-${String(s.seq).padStart(4, '0')}`;
 }
 
 function seed(): State {
@@ -76,22 +74,24 @@ function seed(): State {
     const ai: Verdict = i in AI_X ? 'X' : i === 11 ? '?' : 'O';
     const id = makeId(s, date);
     const weight = Math.round(D.avgWeightG + (rand(s) - 0.5) * 70 - (reason === '份量不足' ? 120 : 0));
-    const chef = CHEF_X[i] ? 'X' : 'O';
+    const chef = CHEF_X[i] ? 'X' as const : null;
     s.captures.push({
-      id, storeId: i % 3 === 2 ? 'yc' : 'fxb', deviceId: i % 3 === 2 ? 'PI-02' : 'PI-01', dishId: D.id,
-      capturedAt: atMinute(date, m), weightG: weight, imageUrl: IMAGES[D.id][i % 2],
+      id, storeId: 'fxb', deviceId: 'PI-01', dishId: D.id, ...labelOf(i < 12, atMinute(date, m)),
+      capturedAt: atMinute(date, m), removedAt: null, weightG: weight, ...img(IMAGES[D.id][i % 2]),
       prediction: pred(D.id, ai, ai === 'X' ? reason : null, rand(s)),
-      decision: { verdict: chef, override: false, auto: chef === 'O', decidedAt: atMinute(date, m + 1) },
+      decision: { verdict: chef, override: false, auto: chef === null, decidedAt: atMinute(date, m + 1) },
       annotation: { reasons: i === 3 ? ['太油'] : i === 9 ? ['焦'] : [], unknown: false, review: null, usage: defaultUsage(id) },
     });
   }
-  // 每家店最後一盤還在台上
-  for (const st of STORES) {
-    const last = [...s.captures].reverse().find(c => c.storeId === st.id);
-    if (last) last.decision = { verdict: null, override: false, auto: false, decidedAt: null };
-  }
+  // 最後一盤還在台上
+  s.captures[s.captures.length - 1].decision = { verdict: null, override: false, auto: false, decidedAt: null };
   return s;
 }
+
+const img = (u: string) => ({ imageUrl: u, thumbUrl: u });
+const labelOf = (done: boolean, at: string) => done
+  ? { dishSource: 'team' as const, labeledBy: 'liang', labeledAt: at }
+  : { dishSource: 'model' as const, labeledBy: null, labeledAt: null };
 
 function pred(dishId: string, verdict: Verdict, reason: string | null, r: number): Prediction {
   const confidence = verdict === '?' ? 0.45 + r * 0.1 : verdict === 'X' ? 0.7 + r * 0.2 : 0.85 + r * 0.14;
@@ -109,6 +109,8 @@ function load(): State {
   return seed();
 }
 
+const labelState = (c: Capture) => c.annotation.usage === 'skip' ? 'skip' : c.dishSource === 'team' ? 'done' : 'todo';
+
 export function createMockSource(): DataSource {
   let s = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } };
@@ -124,12 +126,11 @@ export function createMockSource(): DataSource {
     kind: 'mock',
 
     login: (account) => ok({ account: account || 'team' }),
+    me: () => Promise.resolve(null),
+    logout: () => Promise.resolve(),
 
     listStores: () => ok(STORES),
-    listDevices: () => {
-      const last = (sid: string) => [...s.captures].reverse().find(c => c.storeId === sid)?.capturedAt ?? null;
-      return ok(DEVICES(last('fxb'), last('yc')));
-    },
+    listDevices: () => ok(DEVICES(s.captures[s.captures.length - 1]?.capturedAt ?? null)),
 
     listDishes: () => ok(s.dishes),
     createDish: ({ name, plate }) => {
@@ -144,7 +145,19 @@ export function createMockSource(): DataSource {
 
     listCaptures: (q = {}) => ok(s.captures.filter(c =>
       (!q.storeId || c.storeId === q.storeId) && (!q.dishId || c.dishId === q.dishId) &&
-      c.capturedAt.startsWith(q.date ?? today()))),
+      (q.label ? labelState(c) === q.label && (!q.date || c.capturedAt.startsWith(q.date)) : c.capturedAt.startsWith(q.date ?? today())))
+      .slice(0, q.limit ?? 1000)),
+
+    summary: () => {
+      const by = (f: (c: Capture) => boolean) => s.captures.filter(f).length;
+      const dates = [...new Set(s.captures.map(c => c.capturedAt.slice(0, 10)))].sort().reverse();
+      const res: Summary = {
+        total: s.captures.length, todo: by(needsDish), labeled: by(c => labelState(c) === 'done'), skipped: by(c => labelState(c) === 'skip'),
+        days: dates.map(date => ({ date, total: by(c => c.capturedAt.startsWith(date)), todo: by(c => c.capturedAt.startsWith(date) && needsDish(c)) })),
+        byDish: s.dishes.map(d => ({ dishId: d.id, labeled: by(c => c.dishId === d.id && labelState(c) === 'done') })),
+      };
+      return ok(res);
+    },
 
     decide: (id, verdict, opts = {}) => {
       const c = find(id);
@@ -156,9 +169,10 @@ export function createMockSource(): DataSource {
 
     annotate: (id, patch) => {
       const c = find(id);
-      const { dishId, ...rest } = patch;
-      if (dishId) c.dishId = dishId;
-      c.annotation = { ...c.annotation, ...rest };
+      const { dishId, usage, ...rest } = patch;
+      if (dishId) Object.assign(c, { dishId, ...labelOf(true, nowIso()) });
+      if (dishId === null) Object.assign(c, { dishId: c.prediction?.dishId ?? '', ...labelOf(false, '') });
+      c.annotation = { ...c.annotation, ...rest, usage: usage === null ? defaultUsage(id) : usage ?? c.annotation.usage };
       save(); return ok(c);
     },
 
@@ -167,7 +181,7 @@ export function createMockSource(): DataSource {
 
     exportTrainingSet: (q = {}) => {
       const rows = s.dishes.filter(d => !q.dishId || d.id === q.dishId).map(d => {
-        const cs = s.captures.filter(c => c.dishId === d.id && c.decision.verdict !== null);
+        const cs = s.captures.filter(c => c.dishId === d.id && labelState(c) === 'done');
         return { dishId: d.id, name: d.name,
           train: cs.filter(c => c.annotation.usage === 'train').length,
           test: cs.filter(c => c.annotation.usage === 'test').length,
@@ -192,10 +206,10 @@ export function createMockSource(): DataSource {
         const m = (lastAll ? minuteOf(lastAll.capturedAt) : 11 * 60) + 2 + Math.floor(rand(s) * 4);
         const id = makeId(s, date);
         s.captures.push({
-          id, storeId, deviceId: storeId === 'yc' ? 'PI-02' : 'PI-01', dishId: D.id,
+          id, storeId, deviceId: 'PI-01', dishId: D.id, ...labelOf(false, ''), removedAt: null,
           capturedAt: atMinute(date, Math.min(m, 23 * 60 + 59)),
           weightG: Math.round(D.avgWeightG + (rand(s) - 0.5) * 70 - (reason === '份量不足' ? 120 : 0)),
-          imageUrl: IMAGES[D.id][Math.floor(rand(s) * 2)],
+          ...img(IMAGES[D.id][Math.floor(rand(s) * 2)]),
           prediction: pred(D.id, verdict, reason, rand(s)),
           decision: { verdict: null, override: false, auto: false, decidedAt: null },
           annotation: { reasons: [], unknown: false, review: null, usage: defaultUsage(id) },

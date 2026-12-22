@@ -41,8 +41,19 @@ export function ChefChip({ c }: { c: Capture }) {
   const v = c.decision.verdict;
   if (v === 'X') return <span className="chip ng">不出菜</span>;
   if (v === 'O') return <span className="chip ok">出菜</span>;
+  if (c.decision.auto) return <span className="chip">已端走</span>;
   return <span className="chip amb">待判</span>;
 }
+
+/** 菜名的確認狀態 */
+export function LabelChip({ c }: { c: Capture }) {
+  if (c.annotation.usage === 'skip') return <span className="chip">不使用</span>;
+  if (c.dishSource === 'team') return <span className="chip ok">已確認</span>;
+  return <span className="chip amb">{c.dishId ? '模型猜的' : '待標'}</span>;
+}
+
+export const localDate = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function aiText(c: Capture): string {
   const p = c.prediction;
@@ -52,4 +63,4 @@ export function aiText(c: Capture): string {
   return '不確定';
 }
 
-export const dishName = (dishes: Dish[], id: string) => dishes.find(d => d.id === id)?.name ?? (id || '辨識中');
+export const dishName = (dishes: Dish[], id: string) => dishes.find(d => d.id === id)?.name ?? (id || '還沒有菜名');

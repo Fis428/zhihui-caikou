@@ -1,0 +1,6 @@
+# Let's Encrypt。shortlived 效期約 6 天，用 IP 當網址只能用這種；Caddy 會自動更新
+tls {
+	issuer acme {
+		profile shortlived
+	}
+}
