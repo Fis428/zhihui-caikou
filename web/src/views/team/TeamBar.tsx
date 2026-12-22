@@ -1,5 +1,4 @@
 import type { AppData } from '../../lib/useAppData';
-import { GUIDE_URL, PROGRESS_URL } from '../../lib/links';
 
 export type TeamView = 'overview' | 'label' | 'data' | 'dishes' | 'settings';
 
@@ -26,8 +25,6 @@ export default function TeamBar({ view, user, data, onNav, onLogout }: Props) {
             {label}{k === 'label' && badge > 0 && <i>{badge}</i>}
           </button>
         ))}
-        <a href={GUIDE_URL} target="_blank" rel="noreferrer">說明</a>
-        <a href={PROGRESS_URL} target="_blank" rel="noreferrer">進度</a>
       </nav>
       <div className="tme"><span>{user}</span><button className="ghost" onClick={onLogout}>登出</button></div>
     </header>
