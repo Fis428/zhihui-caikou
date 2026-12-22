@@ -16,6 +16,7 @@ def seed(db: Session) -> None:
     if db.query(Store).count():
         return
     db.add_all(Store(id=i, name=n) for i, n in STORES)
+    db.flush()      # 門市要先寫進去，拍照站才能指到它
     db.add_all(Device(id=i, store_id=s, active_since=d) for i, s, d in DEVICES)
     db.add_all(
         Dish(id=i, name=n, plate=p, avg_weight_g=w, reasons=r, active=True, sample_image=img)
