@@ -13,6 +13,11 @@ plugins=/usr/local/lib/docker/cli-plugins; mkdir -p $plugins
 get() { curl -fsSL -o "$plugins/$1" "$2"; chmod +x "$plugins/$1"; }
 docker compose version >/dev/null 2>&1 ||
   get docker-compose https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64
+# compose 建置需要 buildx 0.17 以上，系統附的版本太舊
+if [ ! -e "$plugins/docker-buildx" ]; then
+  v="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/docker/buildx/releases/latest)"; v="${v##*/}"
+  get docker-buildx "https://github.com/docker/buildx/releases/download/$v/buildx-$v.linux-amd64"
+fi
 cat > /etc/systemd/system/caikou-backup.service <<EOF
 [Unit]
 Description=caikou daily backup
