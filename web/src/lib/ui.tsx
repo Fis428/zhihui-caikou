@@ -27,8 +27,8 @@ export const ymd = (iso: string) => iso.slice(0, 10).replaceAll('-', '/');
 export function minutesAgo(iso: string | null): string {
   if (!iso) return '—';
   const diff = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (diff < 0 || diff > 24 * 60) return hhmm(iso);
-  return diff < 2 ? '剛剛' : `${diff} 分鐘前`;
+  if (diff < 0 || diff >= 12 * 60) return `${ymd(iso).slice(5)} ${hhmm(iso)}`;
+  return diff < 2 ? '剛剛' : diff < 60 ? `${diff} 分鐘前` : `${Math.floor(diff / 60)} 小時前`;
 }
 
 /** AI 理由的白話說法 */

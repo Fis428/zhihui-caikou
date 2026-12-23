@@ -23,10 +23,12 @@ const EMPTY: Omit<AppData, 'reload'> = {
 export function useAppData(enabled: boolean, date: string, pollMs: number, onExpired: () => void): AppData {
   const [state, setState] = useState(EMPTY);
   const latest = useRef(0);
+  const pending = useRef(0);
   const expired = useRef(onExpired);
   expired.current = onExpired;
 
   const reload = useCallback(async () => {
+    pending.current++;
     const n = ++latest.current;     // 只採用最後一次的結果，避免切日期時舊資料蓋回來
     try {
       const [stores, devices, dishes, captures, settings, summary] = await Promise.all([
@@ -38,6 +40,8 @@ export function useAppData(enabled: boolean, date: string, pollMs: number, onExp
       if (n !== latest.current) return;
       if (e instanceof HttpError && e.status === 401) expired.current();
       else setState(s => ({ ...s, ready: true, error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      pending.current--;
     }
   }, [date]);
 
@@ -47,7 +51,8 @@ export function useAppData(enabled: boolean, date: string, pollMs: number, onExp
   }, [enabled, reload]);
   useEffect(() => {
     if (!enabled || !pollMs) return;
-    const t = window.setInterval(() => void reload(), pollMs);
+    // 網路慢時上一次還沒回來就先不問，不然結果會一直被下一次蓋掉
+    const t = window.setInterval(() => { if (!pending.current) void reload(); }, pollMs);
     return () => window.clearInterval(t);
   }, [enabled, pollMs, reload]);
   return { ...state, reload };

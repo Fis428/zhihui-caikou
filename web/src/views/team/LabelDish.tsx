@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { source, type AnnotatePatch, type Capture } from '../../data';
 import type { AppData } from '../../lib/useAppData';
 import { hhmm, useToast, ymd } from '../../lib/ui';
@@ -12,13 +12,21 @@ export default function LabelDish({ data }: { data: AppData }) {
   const [sel, setSel] = useState<string | null>(null);
   const [done, setDone] = useState<{ c: Capture; index: number }[]>([]);   // 可復原的紀錄
   const [busy, setBusy] = useState(false);
+  const saved = useRef(new Set<string>());     // 這次已經標過的，避免更新時又跑回清單
   const dishes = data.dishes.filter(d => d.active);
 
   const load = useCallback(async () => {
-    try { setQueue(await source.listCaptures({ label: 'todo', limit: BATCH })); }
-    catch { toast('讀取失敗，請重新整理'); }
+    try {
+      const todo = await source.listCaptures({ label: 'todo', limit: BATCH });
+      // 只把沒看過的接在後面，正在標的那張和順序不會跳掉
+      setQueue(q => {
+        const seen = new Set([...(q ?? []).map(c => c.id), ...saved.current]);
+        return [...(q ?? []), ...todo.filter(c => !seen.has(c.id))];
+      });
+    } catch { toast('讀取失敗，請重新整理'); }
   }, [toast]);
-  useEffect(() => { void load(); }, [load]);
+  // 有新照片進來就自動補進清單
+  useEffect(() => { void load(); }, [load, data.summary.total]);
 
   const cur = queue?.find(c => c.id === sel) ?? queue?.[0];
   const index = cur && queue ? queue.indexOf(cur) : 0;
@@ -28,6 +36,7 @@ export default function LabelDish({ data }: { data: AppData }) {
     setBusy(true);
     try {
       await source.annotate(cur.id, patch);
+      saved.current.add(cur.id);
       const rest = queue.filter(c => c.id !== cur.id);
       setQueue(rest);
       setSel(rest[Math.min(index, rest.length - 1)]?.id ?? null);
@@ -45,6 +54,7 @@ export default function LabelDish({ data }: { data: AppData }) {
     setBusy(true);
     try {
       const c = await source.annotate(last.c.id, { dishId: null, usage: null });
+      saved.current.delete(c.id);
       setQueue(q => { const n = (q ?? []).filter(x => x.id !== c.id); n.splice(last.index, 0, c); return n; });
       setSel(c.id);
       setDone(d => d.slice(0, -1));

@@ -1,6 +1,6 @@
 import { isDisagreement, needsReason } from '../../data';
 import type { AppData } from '../../lib/useAppData';
-import { minutesAgo } from '../../lib/ui';
+import { dishName, hhmm, minutesAgo } from '../../lib/ui';
 import type { LabelTab } from './Label';
 
 /** 總覽：收了多少、標了多少、拍照站有沒有正常 */
@@ -10,12 +10,13 @@ export default function Overview({ data, onOpenLabel }: { data: AppData; onOpenL
   const diffs = data.captures.filter(isDisagreement).length;
   const max = Math.max(1, ...s.byDish.map(d => d.labeled));
   const labeled = (id: string) => s.byDish.find(d => d.dishId === id)?.labeled ?? 0;
-  const day = s.days[0];
+  const today = [...data.captures].reverse();     // 新的在前面
+  const last = today[0];
 
   return (
     <section className="wrap">
       <div className="kpis">
-        <div className="kpi"><b>{day?.total ?? 0}</b><span>{day ? `最近一天收到（${day.date.slice(5).replace('-', '/')}）` : '還沒收到照片'}</span></div>
+        <div className="kpi"><b>{today.length}</b><span>今天收到</span></div>
         <div className="kpi"><b>{s.total}</b><span>累計照片</span></div>
         <button className={`kpi${s.todo ? ' alert' : ''}`} onClick={() => onOpenLabel('dish')}><b>{s.todo}</b><span>待標菜名 →</span></button>
         <div className="kpi"><b>{s.labeled}</b><span>已標，可訓練</span></div>
@@ -26,6 +27,23 @@ export default function Overview({ data, onOpenLabel }: { data: AppData; onOpenL
           {diffs > 0 && <button className="btn" onClick={() => onOpenLabel('diff')}>判定不一致 {diffs} →</button>}
         </div>
       )}
+      <div className="panel live" aria-live="polite">
+        {last ? (
+          <>
+            <img key={last.id} src={last.imageUrl} alt="最新一盤的照片" />
+            <div>
+              <h3 className="ph">最新一盤</h3>
+              <p className="big">{hhmm(last.capturedAt)}<span>{last.weightG} g</span></p>
+              <p className="meta">{dishName(data.dishes, last.dishId)}・{last.id}</p>
+              <div className="recent">
+                {today.slice(1, 7).map(c => (
+                  <figure key={c.id}><img src={c.thumbUrl} alt="" /><figcaption>{hhmm(c.capturedAt)}<br />{c.weightG} g</figcaption></figure>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : <div className="empty">今天還沒有照片，拍照站上傳後幾秒內會出現在這裡</div>}
+      </div>
       <div className="cols">
         <div className="panel">
           <h3 className="ph">拍照站</h3>

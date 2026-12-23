@@ -25,9 +25,10 @@ export default function App() {
   const [user, setUser] = useState<string | null | undefined>(undefined);   // undefined＝還在確認
   const [date, setDate] = useState(localDate);
   const [labelTab, setLabelTab] = useState<LabelTab>('dish');
-  // 正式版定時拿新照片；示範版不用
-  const poll = source.kind !== 'http' ? 0 : route === 'pass' ? 5000 : 30000;
-  const data = useAppData(!!user, route === 'pass' ? localDate() : date, poll, () => setUser(null));
+  // 正式版每 3 秒拿新照片，現場放上盤子就看得到；示範版不用
+  const poll = source.kind === 'http' ? 3000 : 0;
+  const live = route === 'pass' || route === 'overview';   // 這兩頁永遠看今天
+  const data = useAppData(!!user, live ? localDate() : date, poll, () => setUser(null));
 
   useEffect(() => { source.me().then(u => setUser(u?.account ?? null), () => setUser(null)); }, []);
   useEffect(() => {

@@ -9,14 +9,14 @@ const stateOf = (c: Capture): Show => c.annotation.usage === 'skip' ? 'skip' : c
 
 interface Props { data: AppData; date: string; setDate: (d: string) => void }
 
-/** 資料：選日期看照片，可修正菜名、指定用途，並匯出訓練資料 */
+/** 資料：選日期看照片（新的在前面），可修正菜名、指定用途，並匯出訓練資料 */
 export default function DataBrowser({ data, date, setDate }: Props) {
   const toast = useToast();
   const [fDish, setFDish] = useState('');
   const [show, setShow] = useState<Show>('all');
   const [open, setOpen] = useState<string | null>(null);
   const [exp, setExp] = useState<ExportSummary | null>(null);
-  const v = data.captures.filter(c => (!fDish || c.dishId === fDish) && (show === 'all' || stateOf(c) === show));
+  const v = [...data.captures].reverse().filter(c => (!fDish || c.dishId === fDish) && (show === 'all' || stateOf(c) === show));
   const x = data.captures.find(c => c.id === open);
   const name = (id: string) => data.dishes.find(d => d.id === id)?.name ?? '還沒有菜名';
   const today = localDate();
